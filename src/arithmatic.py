@@ -1,11 +1,8 @@
-import numpy as np
+import numpy as np, math
 from decimal import Decimal, getcontext
 from collections import Counter
 from .helper import EntropyCodingHelper
-import math
 from tqdm import tqdm
-import bisect  # <-- Import the bisect library
-
 
 class ArithmeticCoding:
     @staticmethod
@@ -86,17 +83,6 @@ class ArithmeticCoding:
         cdf_dict = EntropyCodingHelper.get_cumulative_probabilities(probabilities)
         print("1. Calculated CDF map for decoder.")
 
-        # --- [MODIFIED] ---
-        # Create a sorted list of (low_bound, symbol) for binary search
-        # This is the main optimization
-        cdf_list = sorted(
-            [(sym_low, symbol) for symbol, (sym_low, sym_high) in cdf_dict.items()]
-        )
-        # Separate the keys (low bounds) and values (symbols)
-        search_keys = [item[0] for item in cdf_list]
-        search_symbols = [item[1] for item in cdf_list]
-        # --- [END MODIFIED] ---
-
         low = Decimal(0)
         high = Decimal(1)
         decoded_pixels = []
@@ -105,23 +91,20 @@ class ArithmeticCoding:
         # --- [MODIFIED] ---
         # 3. Wrap the loop with tqdm
         for _ in tqdm(range(original_length), desc="Decoding", unit="px"):
+        # --- [END MODIFIED] ---
             range_width = high - low
             scaled_val = (encoded_value - low) / range_width
 
-            # --- [MODIFIED] ---
-            # Use binary search (bisect_right) to find the symbol
-            # This is much faster than the old 'for symbol...' loop
-            # We find the index of the *rightmost* 'low_bound' that is <= scaled_val
-            index = bisect.bisect_right(search_keys, scaled_val) - 1
-            symbol = search_symbols[index]
-
-            # Now get the high/low bounds for that *one* symbol
-            (sym_low, sym_high) = cdf_dict[symbol]
-
-            decoded_pixels.append(symbol)
-            high = low + range_width * sym_high
-            low = low + range_width * sym_low
-            # --- [END MODIFIED] ---
+            # Find which symbol's range this value falls into
+            for symbol, (sym_low, sym_high) in cdf_dict.items():
+                if sym_low <= scaled_val < sym_high:
+                    decoded_pixels.append(symbol)
+                    high = low + range_width * sym_high
+                    low = low + range_width * sym_low
+                    break
+            else:
+                print(f"Error: Could not find symbol for scaled value {scaled_val} at pixel {len(decoded_pixels)}")
+                decoded_pixels.append(0)
 
         print("\n2. Decoding complete.")
         return decoded_pixels

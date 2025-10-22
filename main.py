@@ -14,7 +14,7 @@ def main():
     # ---------------------------------------------------
 
     image_array = ImageHelper.load_image(image_path)
-    resized_image_array = ImageHelper.resize_image(image_array, (512, 512))
+    resized_image_array = ImageHelper.resize_image(image_array, (1024, 1024))
     ImageHelper.save_image(
         os.path.join(result_path, "resized_image.jpg"),
         resized_image_array
