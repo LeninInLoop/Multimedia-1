@@ -65,7 +65,21 @@ class ArithmeticCoding:
         print(f"   Final [low, high): [{low}, {high})")
         print(f"   Encoded value (first 40 digits): {str(encoded_value)[:40]}...")
 
-        return encoded_value, probabilities, image_shape, precision
+        # --- [MODIFIED] ---
+        # 6. Package results
+        original_size_bits = len(image_flattened) * 8
+        # total_bits_needed was already calculated as the compressed size
+
+        return (
+            encoded_value,
+            probabilities,
+            image_shape,
+            precision,
+            entropy,
+            original_size_bits,
+            total_bits_needed
+        )
+        # --- [END MODIFIED] ---
 
     @staticmethod
     def decode(

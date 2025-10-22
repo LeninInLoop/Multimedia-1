@@ -1,3 +1,5 @@
+from collections import OrderedDict
+
 import numpy as np, os
 from src import ImageHelper, EntropyCodingHelper
 from src import HuffmanCoding, ArithmeticCoding, Plotter  # Assuming arithmetic.py is in src
@@ -14,7 +16,7 @@ def main():
     # ---------------------------------------------------
 
     image_array = ImageHelper.load_image(image_path)
-    resized_image_array = ImageHelper.resize_image(image_array, (1024, 1024))
+    resized_image_array = ImageHelper.resize_image(image_array, (128, 128))
     ImageHelper.save_image(
         os.path.join(result_path, "resized_image.jpg"),
         resized_image_array
@@ -71,9 +73,49 @@ def main():
     print(50 * "=")
     print("--- Starting Huffman Coding ---")
 
-    huffman_coded_image, code_map, original_shape = HuffmanCoding.code(grayscale_image_array)
+    (
+        huffman_coded_image,
+        code_map,
+        original_shape,
+        h_probabilities,
+        h_entropy,
+        h_avg_length,
+        h_orig_bits,
+        h_comp_bits
+    ) = HuffmanCoding.code(grayscale_image_array)
 
     print("--- Huffman Coding Finished ---")
+
+    # --- Save Huffman Results ---
+    print("5. Saving Huffman encoded data and metrics...")
+    h_compression_ratio = h_orig_bits / h_comp_bits if h_comp_bits > 0 else 0
+    print(f"   Compression Ratio: {h_compression_ratio:.4f}")
+
+    sorted_pixels = sorted(h_probabilities, key=h_probabilities.get, reverse=True)
+
+    ordered_string_keyed_code_map = OrderedDict()
+    for pixel in sorted_pixels:
+        if pixel in code_map:
+            ordered_string_keyed_code_map[str(pixel)] = code_map[pixel]
+        else:
+            print(f"Warning: Pixel {pixel} from probabilities not found in generated code_map.")
+
+    huffman_data = {
+        'algorithm': 'Huffman',
+        'original_shape': original_shape,
+        'original_size_bits': h_orig_bits,
+        'compressed_size_bits': h_comp_bits,
+        'entropy': h_entropy,
+        'avg_length': h_avg_length,
+        'compression_ratio': h_compression_ratio,
+        'encoded_data': huffman_coded_image,
+        'decoding_key': ordered_string_keyed_code_map
+    }
+    EntropyCodingHelper.save_encoded_data(
+        os.path.join(result_path, "huffman_encoded_data.json"),
+        huffman_data
+    )
+
     print(50 * "=")
 
     decoded_image = HuffmanCoding.decode(
@@ -94,11 +136,44 @@ def main():
 
     print(50 * "=")  # Added separator
 
-    # Unpack the new 'precision' variable
-    encoded_value, probabilities, image_shape, precision = ArithmeticCoding.code(grayscale_image_array)
+    (
+        encoded_value,
+        probabilities,
+        image_shape,
+        precision,
+        a_entropy,
+        a_orig_bits,
+        a_comp_bits
+    ) = ArithmeticCoding.code(grayscale_image_array)
 
     print(f"   Encoded Value (first 100 digits): {str(encoded_value)[:102]}...")
     print("--- Arithmetic Encoding Finished ---")
+
+    # --- Save Arithmetic Results ---
+    print("3. Saving Arithmetic encoded data and metrics...")
+    a_compression_ratio = a_orig_bits / a_comp_bits if a_comp_bits > 0 else 0
+    # Note: For Arithmetic, L_avg approaches H (Entropy)
+    print(f"   Theoretical Compression Ratio: {a_compression_ratio:.4f}")
+
+    string_keyed_probabilities = {str(pixel): prob for pixel, prob in probabilities.items()}
+    arithmetic_data = {
+        'algorithm': 'Arithmetic',
+        'original_shape': image_shape,
+        'original_size_bits': a_orig_bits,
+        'compressed_size_bits': a_comp_bits, # Theoretical bits needed
+        'entropy': a_entropy,
+        'avg_length': a_entropy, # L_avg approaches H
+        'compression_ratio': a_compression_ratio,
+        'encoded_data': str(encoded_value), # <-- CONVERTED to string for JSON
+        'decoding_key': {
+            'probabilities': string_keyed_probabilities,
+            'precision': precision
+        }
+    }
+    EntropyCodingHelper.save_encoded_data(
+        os.path.join(result_path, "arithmetic_encoded_data.json"),
+        arithmetic_data
+    )
 
     print("\n--- Starting Arithmetic Decoding ---")
     # Pass the 'precision' to the decode function

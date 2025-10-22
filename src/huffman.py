@@ -102,7 +102,21 @@ class HuffmanCoding:
         print(f"   Original bits (if 8-bit): {len(image_flattened) * 8} bits")
         print(f"   Encoded bits: {len(encoded_bit_string)} bits")
 
-        return encoded_bit_string, code_map, image_shape
+        # --- [MODIFIED] ---
+        # 5. Package results
+        original_size_bits = len(image_flattened) * 8
+        compressed_size_bits = len(encoded_bit_string)
+
+        return (
+            encoded_bit_string,
+            code_map,
+            image_shape,
+            probabilities,
+            entropy,
+            avg_length,
+            original_size_bits,
+            compressed_size_bits
+        )
 
 
     @staticmethod

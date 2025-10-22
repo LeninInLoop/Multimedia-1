@@ -1,6 +1,7 @@
 from decimal import Decimal
 import numpy as np, os
 from PIL import Image
+import json  # <-- ADDED import
 
 class EntropyCodingHelper:
     @staticmethod
@@ -55,6 +56,24 @@ class EntropyCodingHelper:
             low += prob
 
         return cdf_dict
+
+    # --- [MODIFIED FUNCTION] ---
+    @staticmethod
+    def save_encoded_data(filepath: str, data: dict) -> None:
+        """
+        Saves the encoded data and metrics to a text file using JSON.
+        """
+        try:
+            with open(filepath, 'w') as f:
+                # Use indent=4 for a human-readable, pretty-printed text file
+                json.dump(data, f, indent=4)
+            print(f"\nSuccessfully saved encoded data and metrics to: {filepath}")
+        except TypeError as e:
+            print(f"\nError: Could not serialize data to JSON. {e}")
+            print("   This might be due to non-serializable types (like Decimal).")
+        except Exception as e:
+            print(f"\nError: Could not save encoded data. {e}")
+    # --- [END MODIFIED FUNCTION] ---
 
 
 class ImageHelper:
