@@ -1,9 +1,21 @@
 from decimal import Decimal
-import numpy as np, os
+from collections import Counter
+import numpy as np, os, docx, json
 from PIL import Image
-import json  # <-- ADDED import
 
 class EntropyCodingHelper:
+    @staticmethod
+    def calculate_text_entropy(text: str) -> float:
+        total_chars = len(text)
+        char_counts = Counter(text)
+        entropy = 0.0
+
+        for char, count in char_counts.items():
+            probability = count / total_chars
+            if probability > 0:  # Avoid log2(0)
+                entropy -= probability * np.log2(probability)
+        return entropy
+
     @staticmethod
     def calculate_image_entropy(image: np.ndarray) -> float:
         counts = 0
@@ -57,24 +69,11 @@ class EntropyCodingHelper:
 
         return cdf_dict
 
-    # --- [MODIFIED FUNCTION] ---
     @staticmethod
     def save_encoded_data(filepath: str, data: dict) -> None:
-        """
-        Saves the encoded data and metrics to a text file using JSON.
-        """
-        try:
-            with open(filepath, 'w') as f:
-                # Use indent=4 for a human-readable, pretty-printed text file
-                json.dump(data, f, indent=4)
-            print(f"\nSuccessfully saved encoded data and metrics to: {filepath}")
-        except TypeError as e:
-            print(f"\nError: Could not serialize data to JSON. {e}")
-            print("   This might be due to non-serializable types (like Decimal).")
-        except Exception as e:
-            print(f"\nError: Could not save encoded data. {e}")
-    # --- [END MODIFIED FUNCTION] ---
-
+        with open(filepath, 'w') as f:
+            json.dump(data, f, indent=4)
+        print(f"\nSuccessfully saved encoded data and metrics to: {filepath}")
 
 class ImageHelper:
     @staticmethod
@@ -105,3 +104,14 @@ class ImageHelper:
 
         print("\n".join(rows))
         return
+
+class DocxHelper:
+    @staticmethod
+    def load_docx_file(filepath: str) -> str:
+        full_text_list = []
+        doc = docx.Document(filepath)
+
+        for para in doc.paragraphs:
+            full_text_list.append(para.text)
+
+        return "\n".join(full_text_list)

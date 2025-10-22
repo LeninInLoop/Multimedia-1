@@ -1,12 +1,12 @@
 from collections import OrderedDict
-
 import numpy as np, os
-from src import ImageHelper, EntropyCodingHelper
+from src import ImageHelper, EntropyCodingHelper, DocxHelper
 from src import HuffmanCoding, ArithmeticCoding, Plotter  # Assuming arithmetic.py is in src
 
 
 def main():
     image_path = "image.jpg"
+    docx_path = "text.docx"
     result_path = "Results"
     result_plot_path = "Results/Plots"
 
@@ -199,6 +199,131 @@ def main():
     else:
         print("\nFailure: Decoded Arithmetic image does not match grayscale image.")
 
+    # --- DOCX Text Entropy Coding ---
+    print(50 * "=")
+    print("--- Processing DOCX File ---")
+
+    docx_file_content = DocxHelper.load_docx_file(docx_path)
+    if not docx_file_content:
+        print("Exiting: DOCX file is empty or could not be read.")
+        return  # Stop if no text
+
+    print("Document Text Content Preview:")
+    print("<<\n", docx_file_content[:500], "...\n>>")  # Print preview
+
+    # Calculate and print text entropy
+    text_entropy_direct = EntropyCodingHelper.calculate_text_entropy(docx_file_content)
+    print(f"\nText Entropy (calculated directly): {text_entropy_direct:.4f} bits/character")
+    print(50 * "=")
+
+    # Encode the text using Huffman
+    (
+        huffman_coded_text,
+        text_code_map,
+        text_probabilities,
+        h_text_entropy,  # Entropy calculated during coding
+        h_text_avg_length,
+        h_text_orig_bits,
+        h_text_comp_bits
+    ) = HuffmanCoding.code_text(docx_file_content)
+
+    print("--- Huffman Text Coding Finished ---")
+
+    # --- Save Huffman Text Results ---
+    print("\n5. Saving Huffman encoded text data and metrics...")
+    h_text_compression_ratio = h_text_orig_bits / h_text_comp_bits if h_text_comp_bits > 0 else 0
+    print(f"   Compression Ratio: {h_text_compression_ratio:.4f}")
+
+    sorted_chars = sorted(text_probabilities, key=text_probabilities.get, reverse=True)
+    ordered_string_keyed_text_code_map = OrderedDict()
+    for char in sorted_chars:
+        if char in text_code_map:
+            ordered_string_keyed_text_code_map[char] = text_code_map[char]  # Keys are already strings (chars)
+        else:
+            print(f"Warning: Character '{char}' from probabilities not found in generated code_map.")
+
+    huffman_text_data = {
+        'algorithm': 'Huffman (Text)',
+        'original_char_count': len(docx_file_content),
+        'original_size_bits': h_text_orig_bits,
+        'compressed_size_bits': h_text_comp_bits,
+        'entropy': h_text_entropy,
+        'avg_length': h_text_avg_length,
+        'compression_ratio': h_text_compression_ratio,
+        'encoded_data': huffman_coded_text,
+        'decoding_key': ordered_string_keyed_text_code_map
+    }
+
+    EntropyCodingHelper.save_encoded_data(
+        os.path.join(result_path, "huffman_encoded_text_data.json"),
+        huffman_text_data
+    )
+
+    print(50 * "=")
+    print("--- Starting Arithmetic Text Coding ---")
+
+    # Call the *same* 'code' function, but pass the text string
+    (
+        a_encoded_text_value,
+        a_text_probabilities,
+        a_text_original_length,  # This is 'original_shape' from the return
+        a_text_precision,
+        a_text_entropy,
+        a_text_orig_bits,
+        a_text_comp_bits
+    ) = ArithmeticCoding.code(docx_file_content)  # Pass the string directly
+
+    print(f"   Encoded Value (first 100 digits): {str(a_encoded_text_value)[:102]}...")
+    print("--- Arithmetic Text Coding Finished ---")
+
+    # --- Save Arithmetic Text Results ---
+    print("\n3. Saving Arithmetic encoded text data and metrics...")
+    a_text_compression_ratio = a_text_orig_bits / a_text_comp_bits if a_text_comp_bits > 0 else 0
+    print(f"   Compression Ratio: {a_text_compression_ratio:.4f}")
+
+    arithmetic_text_data = {
+        'algorithm': 'Arithmetic (Text)',
+        'original_char_count': a_text_original_length,
+        'original_size_bits': a_text_orig_bits,
+        'compressed_size_bits': a_text_comp_bits,
+        'entropy': a_text_entropy,
+        'avg_length': a_text_entropy,  # L_avg approaches H
+        'compression_ratio': a_text_compression_ratio,
+        'encoded_data': str(a_encoded_text_value),  # Convert Decimal to string for JSON
+        'decoding_key': {
+            'probabilities': a_text_probabilities,  # Keys are already strings (chars)
+            'precision': a_text_precision
+        }
+    }
+    EntropyCodingHelper.save_encoded_data(
+        os.path.join(result_path, "arithmetic_encoded_text_data.json"),
+        arithmetic_text_data
+    )
+
+    # --- Decode and Verify Arithmetic Text ---
+    print("\n--- Starting Arithmetic Text Decoding ---")
+    decoded_arith_chars_list = ArithmeticCoding.decode(
+        a_encoded_text_value,
+        a_text_probabilities,
+        a_text_original_length,  # Pass the original length
+        a_text_precision  # Pass the matched precision
+    )
+
+    decoded_arith_text = "".join(decoded_arith_chars_list)
+
+    print("--- Arithmetic Text Decoding Finished ---")
+
+    # --- Arithmetic Text Verification Step ---
+    if docx_file_content == decoded_arith_text:
+        print("\nSuccess: Decoded Arithmetic text matches original text!")
+    else:
+        print("\nFailure: Decoded Arithmetic text does not match original text.")
+        print("--- Original (first 200 chars) ---")
+        print(docx_file_content[:200])
+        print("--- Decoded (first 200 chars) ---")
+        print(decoded_arith_text[:200])
+
+    print(50 * "=")
 
 if __name__ == '__main__':
     main()

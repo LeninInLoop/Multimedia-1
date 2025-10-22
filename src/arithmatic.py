@@ -4,25 +4,49 @@ from collections import Counter
 from .helper import EntropyCodingHelper
 from tqdm import tqdm
 
+
 class ArithmeticCoding:
     @staticmethod
-    def code(image: np.ndarray) -> (Decimal, dict, tuple, int):
+    def code(data_input: np.ndarray | str):
         """
-        Encodes an image using (simple) Arithmetic Coding.
+        Encodes an image (np.ndarray) or text (str) using (simple) Arithmetic Coding.
         """
         print("\n--- Starting Arithmetic Coding ---")
 
-        if image.ndim != 2:
-            raise ValueError("Image must be grayscale")
-        if image.size == 0:
-            print("Image is empty.")
-            return Decimal('0.0'), {}, (0, 0), 100
+        # Add logic to handle different input types
+        original_shape = None
+        data_sequence = None
+        original_size_bits = 0
 
-        image_shape = image.shape
-        image_flattened = image.ravel()
+        if isinstance(data_input, np.ndarray):
+            print("   Input type: numpy.ndarray (Image)")
+            if data_input.ndim != 2:
+                raise ValueError("Image must be grayscale (2D)")
+            if data_input.size == 0:
+                print("Image is empty.")
+                return Decimal('0.0'), {}, (0, 0), 100, 0, 0, 0
+            original_shape = data_input.shape
+            data_sequence = data_input.ravel()
+            original_size_bits = data_sequence.size * 8  # 8 bits per pixel
+
+        elif isinstance(data_input, str):
+            print("   Input type: str (Text)")
+            if not data_input:  # Check if string is empty
+                print("Text is empty.")
+                return Decimal('0.0'), {}, 0, 100, 0, 0, 0
+            original_shape = len(data_input)  # For text, just store length
+            data_sequence = data_input  # String is already a sequence
+            original_size_bits = len(data_sequence) * 8  # 8 bits per char (standard assumption)
+
+        else:
+            raise TypeError("Input must be a 2D numpy.ndarray (image) or a str (text)")
+
+        total_symbols = len(data_sequence)
 
         # 1. Get probabilities
-        frequencies = dict(Counter(image_flattened).most_common())
+        # Use the generic 'data_sequence'
+        frequencies = dict(Counter(data_sequence).most_common())
+
         total_count = sum(frequencies.values())
         probabilities = {pixel: count / total_count for pixel, count in frequencies.items()}
 
@@ -32,7 +56,7 @@ class ArithmeticCoding:
 
         # 3. Calculate and set required precision
         entropy, _ = EntropyCodingHelper.calculate_entropy_and_avg_length(probabilities, {})
-        total_bits_needed = math.ceil(len(image_flattened) * entropy)
+        total_bits_needed = math.ceil(total_symbols * entropy)
         precision = math.ceil(total_bits_needed * math.log10(2)) + 10
         getcontext().prec = precision
         print(f"   Calculated precision: {precision} decimal digits.")
@@ -41,19 +65,16 @@ class ArithmeticCoding:
         low = Decimal('0.0')
         high = Decimal('1.0')
 
-        print("\n--- Encoding pixels ---")
-        # --- [MODIFIED] ---
-        # 2. Wrap the loop with tqdm
-        for pixel in tqdm(image_flattened, desc="Encoding", unit="px"):
-        # --- [END MODIFIED] ---
-            py_pixel = pixel.item() if isinstance(pixel, np.generic) else pixel
+        print("\n--- Encoding symbols (pixels/chars) ---")
+        for symbol in tqdm(data_sequence, desc="Encoding", unit="sym"):
+
+            py_symbol = symbol.item() if isinstance(symbol, np.generic) else symbol
 
             current_range = high - low
-            pixel_low, pixel_high = cum_prob_map[py_pixel]
+            symbol_low, symbol_high = cum_prob_map[py_symbol]
 
-            # Narrow the range
-            new_high = low + (current_range * pixel_high)
-            new_low = low + (current_range * pixel_low)
+            new_high = low + (current_range * symbol_high)
+            new_low = low + (current_range * symbol_low)
 
             low = new_low
             high = new_high
@@ -65,21 +86,15 @@ class ArithmeticCoding:
         print(f"   Final [low, high): [{low}, {high})")
         print(f"   Encoded value (first 40 digits): {str(encoded_value)[:40]}...")
 
-        # --- [MODIFIED] ---
-        # 6. Package results
-        original_size_bits = len(image_flattened) * 8
-        # total_bits_needed was already calculated as the compressed size
-
         return (
             encoded_value,
             probabilities,
-            image_shape,
+            original_shape,
             precision,
             entropy,
             original_size_bits,
             total_bits_needed
         )
-        # --- [END MODIFIED] ---
 
     @staticmethod
     def decode(
@@ -90,6 +105,7 @@ class ArithmeticCoding:
     ) -> list:
         """
         Decodes a high-precision value from arithmetic coding.
+        Returns a list of symbols (either pixels or characters).
         """
         getcontext().prec = precision
         print(f"\n   Decoder precision set to: {precision}")
@@ -99,26 +115,25 @@ class ArithmeticCoding:
 
         low = Decimal(0)
         high = Decimal(1)
-        decoded_pixels = []
 
-        print("\n--- Decoding pixels ---")
-        # --- [MODIFIED] ---
-        # 3. Wrap the loop with tqdm
-        for _ in tqdm(range(original_length), desc="Decoding", unit="px"):
-        # --- [END MODIFIED] ---
+        decoded_symbols = []
+
+        print("\n--- Decoding symbols (pixels/chars) ---")
+        for _ in tqdm(range(original_length), desc="Decoding", unit="sym"):
             range_width = high - low
             scaled_val = (encoded_value - low) / range_width
 
             # Find which symbol's range this value falls into
             for symbol, (sym_low, sym_high) in cdf_dict.items():
                 if sym_low <= scaled_val < sym_high:
-                    decoded_pixels.append(symbol)
+                    decoded_symbols.append(symbol)
                     high = low + range_width * sym_high
                     low = low + range_width * sym_low
                     break
             else:
-                print(f"Error: Could not find symbol for scaled value {scaled_val} at pixel {len(decoded_pixels)}")
-                decoded_pixels.append(0)
+                print(
+                    f"Error: Could not find symbol for scaled value {scaled_val} at symbol index {len(decoded_symbols)}")
+                decoded_symbols.append(0)  # Append a default (e.g., 0 for pixel)
 
         print("\n2. Decoding complete.")
-        return decoded_pixels
+        return decoded_symbols

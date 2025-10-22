@@ -68,6 +68,56 @@ class HuffmanCoding:
         return code_map
 
     @staticmethod
+    def code_text(text_string: str) -> (str, dict, dict, float, float, int, int):
+        """Encodes a string using Huffman coding."""
+        if not text_string:
+            print("Input string is empty.")
+            return "", {}, {}, 0.0, 0.0, 0, 0
+
+        print("\n--- Starting Huffman Coding for Text ---")
+
+        # 1. Calculate character frequencies and probabilities
+        frequencies = dict(Counter(text_string).most_common())
+        total_count = sum(frequencies.values())
+        probabilities = {char: count / total_count for char, count in frequencies.items()}
+        print("1. Text Probabilities calculated.")
+        # print(probabilities) # Optional: print if needed
+        print("-" * 20)
+
+        # 2. Build Huffman codes (reusing existing method)
+        code_map = HuffmanCoding.build_huffman_codes(probabilities)
+        print("2. Generated Huffman Codes for text.")
+        print(code_map) # Optional: print if needed
+        print("-" * 20)
+
+        # 3. Calculate metrics (reusing existing helper)
+        entropy, avg_length = EntropyCodingHelper.calculate_entropy_and_avg_length(probabilities, code_map)
+        print("3. Compression Metrics:")
+        print(f"   Shannon Entropy (theoretical min): {entropy:.4f} bits/character")
+        print(f"   Average Code Length (achieved):    {avg_length:.4f} bits/character")
+        print("-" * 20)
+
+        # 4. Generate encoded bit string
+        encoded_bit_string = "".join(code_map[char] for char in text_string)
+        original_size_bits = len(text_string) * 8  # Assuming 8 bits per char initially
+        compressed_size_bits = len(encoded_bit_string)
+
+        print("4. Text Encoding complete:")
+        print(f"   Original bits (assuming 8-bit chars): {original_size_bits} bits")
+        print(f"   Encoded bits: {compressed_size_bits} bits")
+
+        # 5. Package results
+        return (
+            encoded_bit_string,
+            code_map,
+            probabilities,  # Return probabilities for sorting/saving
+            entropy,
+            avg_length,
+            original_size_bits,
+            compressed_size_bits
+        )
+
+    @staticmethod
     def code(image: np.ndarray) -> (str, dict, tuple):
         if image.ndim != 2:
             raise ValueError("Image must be grayscale")
